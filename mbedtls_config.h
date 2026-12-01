@@ -55,6 +55,8 @@
 /* TLS 1.2 */
 #define MBEDTLS_SSL_PROTO_TLS1_2
 #define MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED
+#define MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED   // servers with RSA certificates
+#define MBEDTLS_ECP_NIST_OPTIM                   // much faster P-256/P-384 on Cortex-M0+
 #define MBEDTLS_GCM_C
 #define MBEDTLS_ECDH_C
 #define MBEDTLS_ECP_C

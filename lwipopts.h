@@ -93,6 +93,9 @@
 #define LWIP_ALTCP               1
 #define LWIP_ALTCP_TLS           1
 #define LWIP_ALTCP_TLS_MBEDTLS   1
+// Reject servers whose certificate doesn't verify against our CA list.
+// (lwIP's default is VERIFY_OPTIONAL, which would accept anything.)
+#define ALTCP_MBEDTLS_AUTHMODE   MBEDTLS_SSL_VERIFY_REQUIRED
 #define MEMP_NUM_SYS_TIMEOUT     (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 4)
 
 // --- MQTT ---------------------------------------------------------------

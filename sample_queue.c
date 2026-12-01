@@ -28,3 +28,11 @@ void queue_pop(void) {
 
 unsigned queue_count(void) { return count; }
 unsigned queue_dropped(void) { return dropped; }
+
+const aqm_sample_t *queue_at(unsigned i) {
+    return i < count ? &ring[(head + i) % AQM_QUEUE_LEN] : 0;
+}
+
+void queue_pop_through(uint32_t seq) {
+    while (count && ring[head].seq <= seq) queue_pop();
+}

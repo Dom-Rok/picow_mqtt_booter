@@ -32,8 +32,20 @@ if (PICO_CYW43_SUPPORTED) # set by BOARD=pico-w
         elseif ("${WIFI_PASSWORD}" STREQUAL "")
             message("Skipping build as WIFI_PASSWORD is not defined")
         else()
+            set(AQM_UPLINK "SUPABASE" CACHE STRING "Where readings are sent: SUPABASE or MQTT")
+            set_property(CACHE AQM_UPLINK PROPERTY STRINGS SUPABASE MQTT)
+            if (AQM_UPLINK STREQUAL "SUPABASE")
+                set(AQM_UPLINK_SRC uplink_supabase.c)
+            elseif (AQM_UPLINK STREQUAL "MQTT")
+                set(AQM_UPLINK_SRC uplink_mqtt.c)
+            else()
+                message(FATAL_ERROR "AQM_UPLINK must be SUPABASE or MQTT, got '${AQM_UPLINK}'")
+            endif()
+            message("picow_aqm: uplink = ${AQM_UPLINK}")
+
             add_executable(picow_aqm
                 main.c
+                ${AQM_UPLINK_SRC}
                 sensors.c
                 sample_queue.c
                 payload.c

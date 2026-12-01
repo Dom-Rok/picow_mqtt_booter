@@ -12,7 +12,7 @@
 #endif
 
 // How often all sensors are read (seconds). Can be changed at runtime by
-// publishing e.g. "60" to aqm/<device>/cmd/interval.
+// publishing e.g. "60" to aqm/<device>/cmd/interval (MQTT uplink only).
 #ifndef AQM_SAMPLE_INTERVAL_S
 #define AQM_SAMPLE_INTERVAL_S 30
 #endif
@@ -29,6 +29,20 @@
 #define AQM_MAX_FIELDS 20
 #endif
 
+// --- Supabase uplink ---------------------------------------------------
+// Max readings per HTTPS request (a backlog after an outage is sent in
+// batches of this size).
+#ifndef AQM_UPLOAD_BATCH
+#define AQM_UPLOAD_BATCH 20
+#endif
+// Minimum seconds between uploads. 0 = upload every reading right away.
+// E.g. 300 -> one request every 5 min carrying 10 readings: fewer TLS
+// handshakes, less power, same data.
+#ifndef AQM_UPLOAD_INTERVAL_S
+#define AQM_UPLOAD_INTERVAL_S 0
+#endif
+
+// --- MQTT uplink (-DAQM_UPLINK=MQTT) ---------------------------------------
 // MQTT topic root. Final topics:
 //   <root>/<device>/telemetry       sensor readings (JSON, QoS 1)
 //   <root>/<device>/status          "online" / "offline" (retained, LWT)
@@ -41,8 +55,8 @@
 #define AQM_MQTT_KEEPALIVE_S 60
 #endif
 
-// Broker address, TLS and username/password live in crypto_consts.h
-// (git-ignored, copy crypto_consts_example.h).
+// Server addresses, keys and passwords live in secrets.h
+// (git-ignored, copy secrets_example.h).
 
 // Also print every reading on the USB serial port as one line:
 //   AQM {"device":"aqm-01",...,"data":{...}}
