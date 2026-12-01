@@ -1,0 +1,78 @@
+// Template for an I2C sensor driver.
+//
+// Worked example: Sensirion SHT31 temperature/humidity sensor. Most I2C
+// air-quality sensors (SCD4x CO2, SGP40/41 VOC, SEN5x PM, BME280/680 ...)
+// follow the same pattern: send a command, wait, read bytes, convert.
+//
+// To use:
+//   1. cp drivers/template_i2c.c.example drivers/my_sensor.c
+//   2. adapt address, pins, commands and conversion
+//   3. add drivers/my_sensor.c to add_executable() in CMakeLists.txt
+//   4. register &sensor_my_i2c in the SENSORS[] table in sensors.c
+//
+// Wiring (default): SDA -> GP4 (pin 6), SCL -> GP5 (pin 7), 3V3, GND.
+// Several I2C sensors can share the same two wires as long as their
+// addresses differ.
+
+#include "hardware/gpio.h"
+#include "hardware/i2c.h"
+#include "pico/stdlib.h"
+
+#include "sensors.h"
+
+#ifndef AQM_I2C
+#define AQM_I2C i2c0
+#endif
+#ifndef AQM_I2C_SDA_PIN
+#define AQM_I2C_SDA_PIN 4
+#endif
+#ifndef AQM_I2C_SCL_PIN
+#define AQM_I2C_SCL_PIN 5
+#endif
+
+#define ADDR 0x44  // SHT31 default address (0x45 if ADDR pin is high)
+
+static uint8_t crc8(const uint8_t *data, int len) {
+    uint8_t crc = 0xFF;
+    for (int i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++) crc = (crc & 0x80) ? (crc << 1) ^ 0x31 : (crc << 1);
+    }
+    return crc;
+}
+
+static bool init(void) {
+    i2c_init(AQM_I2C, 100 * 1000);
+    gpio_set_function(AQM_I2C_SDA_PIN, GPIO_FUNC_I2C);
+    gpio_set_function(AQM_I2C_SCL_PIN, GPIO_FUNC_I2C);
+    gpio_pull_up(AQM_I2C_SDA_PIN);
+    gpio_pull_up(AQM_I2C_SCL_PIN);
+
+    // probe: soft reset, a missing device will NACK
+    const uint8_t reset[2] = {0x30, 0xA2};
+    if (i2c_write_timeout_us(AQM_I2C, ADDR, reset, 2, false, 10000) != 2) return false;
+    sleep_ms(2);
+    return true;
+}
+
+static bool read(aqm_sample_t *s) {
+    const uint8_t cmd[2] = {0x24, 0x00};  // single shot, high repeatability
+    if (i2c_write_timeout_us(AQM_I2C, ADDR, cmd, 2, false, 10000) != 2) return false;
+    sleep_ms(16);
+
+    uint8_t buf[6];
+    if (i2c_read_timeout_us(AQM_I2C, ADDR, buf, 6, false, 10000) != 6) return false;
+    if (crc8(buf, 2) != buf[2] || crc8(buf + 3, 2) != buf[5]) return false;
+
+    uint16_t raw_t = (buf[0] << 8) | buf[1];
+    uint16_t raw_h = (buf[3] << 8) | buf[4];
+    aqm_sample_add(s, "temp_c", -45.0f + 175.0f * raw_t / 65535.0f);
+    aqm_sample_add(s, "rh_pct", 100.0f * raw_h / 65535.0f);
+    return true;
+}
+
+const aqm_sensor_t sensor_my_i2c = {
+    .name = "sht31",
+    .init = init,
+    .read = read,
+};

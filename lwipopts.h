@@ -86,12 +86,26 @@
 #define PPP_DEBUG                   LWIP_DBG_OFF
 #define SLIP_DEBUG                  LWIP_DBG_OFF
 #define DHCP_DEBUG                  LWIP_DBG_OFF
-#define ALTCP_MBEDTLS_DEBUG         LWIP_DBG_ON
+#define ALTCP_MBEDTLS_DEBUG         LWIP_DBG_OFF
 #define MQTT_DEBUG                  LWIP_DBG_OFF
 #define ALTCP_MBEDTLS_MEM_DEBUG     LWIP_DBG_OFF
 
 #define LWIP_ALTCP               1
 #define LWIP_ALTCP_TLS           1
 #define LWIP_ALTCP_TLS_MBEDTLS   1
-#define MEMP_NUM_SYS_TIMEOUT     LWIP_NUM_SYS_TIMEOUT_INTERNAL + 1
+#define MEMP_NUM_SYS_TIMEOUT     (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 4)
+
+// --- MQTT ---------------------------------------------------------------
+// Default 256 B is too small for a JSON telemetry message.
+#define MQTT_OUTPUT_RINGBUF_SIZE    2048
+#define MQTT_VAR_HEADER_BUFFER_LEN  256
+
+// --- SNTP (timestamps for readings) --------------------------------------
+#define SNTP_SERVER_DNS             1
+#define SNTP_STARTUP_DELAY          0
+#if !defined(__ASSEMBLER__)
+#include <stdint.h>
+void aqm_sntp_set_time(uint32_t unix_seconds);
+#endif
+#define SNTP_SET_SYSTEM_TIME(sec)   aqm_sntp_set_time(sec)
 #endif

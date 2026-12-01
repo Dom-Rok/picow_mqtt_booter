@@ -1,3 +1,6 @@
 build
 .vscode
 crypto_consts.h
+bridge/.env
+*.db
+__pycache__

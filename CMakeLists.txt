@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.12)
 # Pull in SDK (must be before project)
 include(pico_sdk_import.cmake)
 
-project(picow_iot C CXX ASM)
+project(picow_aqm C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
@@ -32,35 +32,51 @@ if (PICO_CYW43_SUPPORTED) # set by BOARD=pico-w
         elseif ("${WIFI_PASSWORD}" STREQUAL "")
             message("Skipping build as WIFI_PASSWORD is not defined")
         else()
-            add_executable(picow_iot
-                picow_iot.c
+            add_executable(picow_aqm
+                main.c
+                sensors.c
+                sample_queue.c
+                payload.c
+                time_sync.c
+                drivers/onboard_temp.c
+                drivers/fake_sensor.c
+                # add your sensor drivers here, e.g. drivers/sht31.c
             )
 
-            # enable usb output, disable uart output
-            pico_enable_stdio_usb(picow_iot 0)
-            pico_enable_stdio_uart(picow_iot 1)
+            # USB serial for logs (use `screen /dev/ttyACM0` or any serial monitor)
+            pico_enable_stdio_usb(picow_aqm 1)
+            pico_enable_stdio_uart(picow_aqm 1)
 
-            target_compile_definitions(picow_iot PRIVATE
-            WIFI_SSID=\"${WIFI_SSID}\"
-            WIFI_PASSWORD=\"${WIFI_PASSWORD}\"
-            TEST_TCP_SERVER_IP=\"${TEST_TCP_SERVER_IP}\"
-            NO_SYS=1
+            set(AQM_DEVICE_ID "aqm-01" CACHE STRING "Unique id of this monitor (MQTT topic + client id)")
+            option(AQM_FAKE_SENSORS "Generate fake air-quality values for testing" OFF)
+
+            target_compile_definitions(picow_aqm PRIVATE
+                WIFI_SSID=\"${WIFI_SSID}\"
+                WIFI_PASSWORD=\"${WIFI_PASSWORD}\"
+                AQM_DEVICE_ID=\"${AQM_DEVICE_ID}\"
+                NO_SYS=1
             )
+            if (AQM_FAKE_SENSORS)
+                target_compile_definitions(picow_aqm PRIVATE AQM_FAKE_SENSORS=1)
+            endif()
 
-            target_include_directories(picow_iot PRIVATE
+            target_include_directories(picow_aqm PRIVATE
                 ${CMAKE_CURRENT_LIST_DIR}
-                ${CMAKE_CURRENT_LIST_DIR}/.. # for our common lwipopts
             )
 
-            target_link_libraries(picow_iot
+            target_link_libraries(picow_aqm
                 pico_cyw43_arch_lwip_poll
                 pico_stdlib
+                pico_rand
+                hardware_adc
+                hardware_i2c
                 pico_lwip_mbedtls
                 pico_mbedtls
                 pico_lwip_mqtt
+                pico_lwip_sntp
             )
 
-            pico_add_extra_outputs(picow_iot)
+            pico_add_extra_outputs(picow_aqm)
         endif()
     endif()
 endif()
