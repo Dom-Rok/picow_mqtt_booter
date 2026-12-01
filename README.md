@@ -8,6 +8,8 @@ publishes the readings over MQTT, plus a small bridge that stores them in
  sensors ──► Pico W ──MQTT (QoS 1)──► broker ──► aqm_bridge.py ──► Supabase / SQLite
             RAM queue                 Mosquitto /   (acks only after
             (2 h offline buffer)      HiveMQ Cloud   the row is stored)
+               │
+               └──USB serial (same JSON)──► PC: serial_reader.py ──► screen / CSV / Supabase / SQLite
 ```
 
 Why MQTT *and* a database: MQTT is just the transport (lightweight, live, fine for
@@ -27,7 +29,7 @@ it out of flash.
 | `payload.c` | JSON encoding |
 | `time_sync.c` | NTP timestamps |
 | `crypto_consts_example.h` | broker profiles (local Mosquitto / HiveMQ Cloud / AWS IoT) |
-| `bridge/` | MQTT → database bridge and a device simulator |
+| `bridge/` | MQTT → database bridge, USB serial reader, device simulator |
 | `supabase/schema.sql` | tables, indexes, a flat view and a retention example |
 
 ## MQTT messages
@@ -47,6 +49,41 @@ it out of flash.
 the protocol or the database. `ts` is unix milliseconds, or `null` before the first NTP sync.
 Readings taken before the sync still get the right time once the device has synced.
 `boot` + `seq` identify a reading uniquely, so a reading delivered twice is stored once.
+
+## USB serial output
+
+The USB cable that powers the board from a PC also carries every reading, as one line per sample:
+
+```
+AQM {"device":"aqm-01","boot":"1a2b3c4d","seq":42,"ts":1764590000123,"uptime_ms":1260000,"data":{...}}
+```
+
+The JSON is the same as on MQTT, and it is sent at once whether WiFi is up or not. Debug log
+lines share the port, and the `AQM ` prefix tells them apart. If no program on the PC is
+reading the port, the output is dropped and the firmware is not slowed down. Set
+`AQM_SERIAL_OUTPUT 0` in `aqm_config.h` to turn it off.
+
+On the PC (Windows, macOS or Linux), run `bridge/serial_reader.py`. It finds the Pico by its
+USB ID and reconnects if the cable is unplugged.
+
+```bash
+python serial_reader.py                       # print readings
+```
+
+```bash
+python serial_reader.py --csv aqm.csv         # also append to a CSV (Excel-friendly)
+```
+
+```bash
+python serial_reader.py --store               # also store to Supabase/SQLite from .env
+```
+
+Use `--port COM5` or `--port /dev/ttyACM0` to choose the port yourself, and `--logs` to also show
+debug lines. A serial port can be opened by only one program at a time, so close any serial
+monitor before you start the reader.
+
+The serial reader and the MQTT bridge can write to the same database. Each reading is stored
+only once, because readings are unique on device, boot and seq.
 
 ## Adding sensors
 

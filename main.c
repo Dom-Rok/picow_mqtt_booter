@@ -304,6 +304,16 @@ static void sample_step(void) {
     sensors_read_all(&s);
     queue_push(&s);
 
+#if AQM_SERIAL_OUTPUT
+    // Same JSON as MQTT, one line per sample, prefixed so a PC can pick it
+    // out of the debug log (see bridge/serial_reader.py). Sent immediately,
+    // independent of WiFi. If no PC is listening the output is just dropped.
+    char json[96 + AQM_MAX_FIELDS * 40];
+    if (payload_json(json, sizeof(json), AQM_DEVICE_ID, app.boot_id, &s) > 0) {
+        printf(AQM_SERIAL_PREFIX "%s\n", json);
+    }
+#endif
+
     printf("sample %lu: %u fields | queued %u, dropped %u, sent %lu | state %d\n",
            (unsigned long)s.seq, s.n_fields, queue_count(), queue_dropped(),
            (unsigned long)app.published, app.state);

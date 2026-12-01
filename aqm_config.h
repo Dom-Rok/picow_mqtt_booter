@@ -44,6 +44,16 @@
 // Broker address, TLS and username/password live in crypto_consts.h
 // (git-ignored, copy crypto_consts_example.h).
 
+// Also print every reading on the USB serial port as one line:
+//   AQM {"device":"aqm-01",...,"data":{...}}
+// Debug logs share the port; the prefix tells them apart.
+#ifndef AQM_SERIAL_OUTPUT
+#define AQM_SERIAL_OUTPUT 1
+#endif
+#ifndef AQM_SERIAL_PREFIX
+#define AQM_SERIAL_PREFIX "AQM "
+#endif
+
 // NTP server used to timestamp readings.
 #ifndef AQM_NTP_SERVER
 #define AQM_NTP_SERVER "pool.ntp.org"

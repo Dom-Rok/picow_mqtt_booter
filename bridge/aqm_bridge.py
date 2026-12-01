@@ -162,6 +162,20 @@ class SqliteSink:
             )
 
 
+def make_sinks() -> list:
+    """Storage backends configured via SUPABASE_* / SQLITE_PATH."""
+    sinks: list = []
+    if SUPABASE_URL:
+        if not SUPABASE_KEY:
+            raise ValueError("SUPABASE_URL set but SUPABASE_SERVICE_KEY missing")
+        sinks.append(SupabaseSink(SUPABASE_URL, SUPABASE_KEY))
+    if SQLITE_PATH:
+        sinks.append(SqliteSink(SQLITE_PATH))
+    if not sinks:
+        raise ValueError("no storage configured (set SUPABASE_URL or SQLITE_PATH)")
+    return sinks
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -295,16 +309,10 @@ class Bridge:
 def main() -> int:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(message)s")
-    sinks: list = []
-    if SUPABASE_URL:
-        if not SUPABASE_KEY:
-            log.error("SUPABASE_URL set but SUPABASE_SERVICE_KEY missing")
-            return 1
-        sinks.append(SupabaseSink(SUPABASE_URL, SUPABASE_KEY))
-    if SQLITE_PATH:
-        sinks.append(SqliteSink(SQLITE_PATH))
-    if not sinks:
-        log.error("no storage configured (set SUPABASE_URL or SQLITE_PATH)")
+    try:
+        sinks = make_sinks()
+    except ValueError as e:
+        log.error("%s", e)
         return 1
     log.info("storing to: %s", ", ".join(
         s.name + (f" ({SQLITE_PATH})" if s.name == "sqlite" else "") for s in sinks))
