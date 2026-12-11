@@ -6,11 +6,10 @@ The firmware prints every reading as one line:
 mixed with normal debug log lines. This script picks out the AQM lines and
   * prints them,
   * optionally appends them to a CSV file      (--csv readings.csv)
-  * optionally stores them like aqm_bridge.py  (--store: Supabase and/or
-    SQLite, configured in .env exactly as for the bridge)
+  * optionally stores them (--store: Supabase and/or SQLite, see .env)
 
-It works without WiFi / MQTT at all. If the MQTT bridge also stores the same
-readings, nothing is duplicated: rows are unique on (device, boot, seq).
+It works without WiFi at all. Readings the Pico also uploaded itself are not
+duplicated: rows are unique on (device, boot, seq).
 
     python serial_reader.py                      # auto-detect the Pico
     python serial_reader.py --port COM5 --store  # Windows
@@ -26,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-import aqm_bridge as core  # parse_telemetry + storage sinks (loads .env)
+import storage  # parse_reading + storage sinks (loads .env)
 
 PREFIX = "AQM "
 PICO_USB_VID = 0x2E8A  # Raspberry Pi
@@ -101,8 +100,8 @@ def handle_line(line: str, sinks: list, csv_out: CsvWriter | None, show_logs: bo
             print(f"  | {line}")
         return
     try:
-        rec = core.parse_telemetry("unknown", line[len(PREFIX):].encode())
-    except (ValueError, core.PermanentError) as e:
+        rec = storage.parse_reading(line[len(PREFIX):])
+    except (ValueError, storage.PermanentError) as e:
         log.warning("bad line (%s): %s", e, line[:120])
         return
 
@@ -112,11 +111,11 @@ def handle_line(line: str, sinks: list, csv_out: CsvWriter | None, show_logs: bo
         csv_out.add(rec)
     for s in sinks:
         delay = 1.0
-        while True:  # same policy as the bridge: retry until stored
+        while True:  # retry until stored
             try:
                 s.insert_reading(rec)
                 break
-            except core.PermanentError as e:
+            except storage.PermanentError as e:
                 log.error("%s rejected reading: %s", s.name, e)
                 break
             except Exception as e:
@@ -139,7 +138,7 @@ def main() -> int:
     sinks = []
     if args.store:
         try:
-            sinks = core.make_sinks()
+            sinks = storage.make_sinks()
         except ValueError as e:
             log.error("%s", e)
             return 1

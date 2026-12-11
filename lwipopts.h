@@ -87,7 +87,6 @@
 #define SLIP_DEBUG                  LWIP_DBG_OFF
 #define DHCP_DEBUG                  LWIP_DBG_OFF
 #define ALTCP_MBEDTLS_DEBUG         LWIP_DBG_OFF
-#define MQTT_DEBUG                  LWIP_DBG_OFF
 #define ALTCP_MBEDTLS_MEM_DEBUG     LWIP_DBG_OFF
 
 #define LWIP_ALTCP               1
@@ -97,11 +96,6 @@
 // (lwIP's default is VERIFY_OPTIONAL, which would accept anything.)
 #define ALTCP_MBEDTLS_AUTHMODE   MBEDTLS_SSL_VERIFY_REQUIRED
 #define MEMP_NUM_SYS_TIMEOUT     (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 4)
-
-// --- MQTT ---------------------------------------------------------------
-// Default 256 B is too small for a JSON telemetry message.
-#define MQTT_OUTPUT_RINGBUF_SIZE    2048
-#define MQTT_VAR_HEADER_BUFFER_LEN  256
 
 // --- SNTP (timestamps for readings) --------------------------------------
 #define SNTP_SERVER_DNS             1

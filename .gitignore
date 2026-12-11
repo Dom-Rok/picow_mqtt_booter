@@ -2,6 +2,6 @@ build
 .vscode
 crypto_consts.h
 secrets.h
-bridge/.env
+tools/.env
 *.db
 __pycache__

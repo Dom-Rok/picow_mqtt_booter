@@ -1,12 +1,12 @@
 // Air-quality monitor firmware for the Raspberry Pi Pico W.
 //
-//   sensors --(every N s)--> RAM queue --uplink--> Supabase (default) or MQTT
+//   sensors --(every N s)--> RAM queue --HTTPS--> Supabase
 //                               \--> USB serial ("AQM {json}" lines)
 //
 // Readings stay in the queue until the server confirmed it stored them, so
 // WiFi / internet outages don't lose data (up to AQM_QUEUE_LEN samples).
 // This file owns WiFi, NTP, sampling, serial output and the watchdog; the
-// uplink (uplink_supabase.c / uplink_mqtt.c) owns the server connection.
+// uplink (uplink_supabase.c) owns the server connection.
 
 #include <stdio.h>
 
@@ -48,16 +48,6 @@ static struct {
     bool watchdog_on;
     bool led;
 } app;
-
-void aqm_set_interval(uint32_t seconds) {
-    if (seconds < 5 || seconds > 3600) {
-        printf("ignoring interval %lu s (allowed 5..3600)\n", (unsigned long)seconds);
-        return;
-    }
-    app.interval_s = seconds;
-    app.next_sample_at = make_timeout_time_ms(seconds * 1000);
-    printf("sample interval set to %lu s\n", (unsigned long)seconds);
-}
 
 // ---------------------------------------------------------------------------
 // WiFi
@@ -129,7 +119,7 @@ static void sample_step(void) {
 
 #if AQM_SERIAL_OUTPUT
     // One line per sample, prefixed so a PC can pick it out of the debug log
-    // (see bridge/serial_reader.py). Independent of WiFi; dropped if no PC
+    // (see tools/serial_reader.py). Independent of WiFi; dropped if no PC
     // is listening.
     char json[96 + AQM_MAX_FIELDS * 40];
     if (payload_json(json, sizeof(json), AQM_DEVICE_ID, app.boot_id, &s) > 0) {

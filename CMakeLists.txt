@@ -32,20 +32,9 @@ if (PICO_CYW43_SUPPORTED) # set by BOARD=pico-w
         elseif ("${WIFI_PASSWORD}" STREQUAL "")
             message("Skipping build as WIFI_PASSWORD is not defined")
         else()
-            set(AQM_UPLINK "SUPABASE" CACHE STRING "Where readings are sent: SUPABASE or MQTT")
-            set_property(CACHE AQM_UPLINK PROPERTY STRINGS SUPABASE MQTT)
-            if (AQM_UPLINK STREQUAL "SUPABASE")
-                set(AQM_UPLINK_SRC uplink_supabase.c)
-            elseif (AQM_UPLINK STREQUAL "MQTT")
-                set(AQM_UPLINK_SRC uplink_mqtt.c)
-            else()
-                message(FATAL_ERROR "AQM_UPLINK must be SUPABASE or MQTT, got '${AQM_UPLINK}'")
-            endif()
-            message("picow_aqm: uplink = ${AQM_UPLINK}")
-
             add_executable(picow_aqm
                 main.c
-                ${AQM_UPLINK_SRC}
+                uplink_supabase.c
                 sensors.c
                 sample_queue.c
                 payload.c
@@ -59,7 +48,7 @@ if (PICO_CYW43_SUPPORTED) # set by BOARD=pico-w
             pico_enable_stdio_usb(picow_aqm 1)
             pico_enable_stdio_uart(picow_aqm 1)
 
-            set(AQM_DEVICE_ID "aqm-01" CACHE STRING "Unique id of this monitor (MQTT topic + client id)")
+            set(AQM_DEVICE_ID "aqm-01" CACHE STRING "Unique id of this monitor (device_id in Supabase)")
             option(AQM_FAKE_SENSORS "Generate fake air-quality values for testing" OFF)
 
             target_compile_definitions(picow_aqm PRIVATE
@@ -84,7 +73,6 @@ if (PICO_CYW43_SUPPORTED) # set by BOARD=pico-w
                 hardware_i2c
                 pico_lwip_mbedtls
                 pico_mbedtls
-                pico_lwip_mqtt
                 pico_lwip_sntp
             )
 

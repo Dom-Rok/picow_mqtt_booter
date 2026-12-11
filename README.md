@@ -12,9 +12,6 @@ needed. Every reading also goes out on the USB serial port.
                └──USB serial ("AQM {json}")──► PC: serial_reader.py ──► screen / CSV / DB
 ```
 
-There is an optional MQTT mode (`-DAQM_UPLINK=MQTT`) for Home Assistant / Node-RED setups. It
-needs a broker and `bridge/aqm_bridge.py`, see [MQTT mode](#optional-mqtt-mode) at the end.
-
 ## Setup in 5 steps
 
 ### 1. Supabase project
@@ -97,19 +94,17 @@ SQL for it is commented in `schema.sql`.
 | Path | What |
 |---|---|
 | `main.c` | WiFi with auto-reconnect, NTP, sampling timer, serial output, watchdog |
-| `uplink_supabase.c` | HTTPS client that sends readings straight into Supabase (default) |
-| `uplink_mqtt.c` | Optional MQTT uplink |
-| `uplink.h` | Interface shared by both uplinks |
+| `uplink_supabase.c`, `uplink.h` | HTTPS client that sends readings straight into Supabase |
 | `aqm_config.h` | Device id, sample/upload interval, batch size, queue size |
-| `secrets_example.h` | Template for `secrets.h`: Supabase host/key/token, MQTT broker profiles |
+| `secrets_example.h` | Template for `secrets.h`: Supabase host, key and device token |
 | `supabase_ca.h` | Root certificates used to verify the server |
 | `sensors.c`, `sensors.h` | Sensor driver interface and registry |
 | `drivers/` | `onboard_temp.c` (RP2040 die temperature), `fake_sensor.c` (test data), `template_i2c.c.example` (SHT31 example to copy) |
 | `sample_queue.c` | RAM ring buffer of readings not yet uploaded |
-| `payload.c` | JSON encoding (Supabase rows, MQTT/serial messages) |
+| `payload.c` | JSON encoding (Supabase rows, serial lines) |
 | `time_sync.c` | NTP timestamps |
 | `supabase/schema.sql` | Tables, device-token security, views, retention example |
-| `bridge/` | `serial_reader.py` (USB serial on the PC), and for MQTT mode `aqm_bridge.py` and `simulate_device.py` |
+| `tools/` | PC scripts: `serial_reader.py` (USB serial), `simulate_device.py` (fake board that uploads to Supabase), `storage.py` (shared helpers) |
 
 ## USB serial output
 
@@ -124,7 +119,7 @@ share the port, and the `AQM ` prefix tells them apart. If no program on the PC 
 port, the output is dropped and the firmware is not slowed down. Set `AQM_SERIAL_OUTPUT 0` in
 `aqm_config.h` to turn it off.
 
-On the PC (Windows, macOS or Linux), run `bridge/serial_reader.py` after
+On the PC (Windows, macOS or Linux), run `tools/serial_reader.py` after
 `pip install -r requirements.txt`. It finds the Pico by its USB ID and reconnects if the cable is
 unplugged.
 
@@ -138,7 +133,7 @@ python serial_reader.py --csv aqm.csv         # also append to a CSV (Excel-frie
 
 Use `--port COM5` or `--port /dev/ttyACM0` to choose the port yourself, and `--logs` to also show
 the debug lines. A serial port can be opened by only one program at a time, so close any serial
-monitor first. `--store` writes to Supabase/SQLite as configured in `bridge/.env` (that uses the
+monitor first. `--store` writes to Supabase/SQLite as configured in `tools/.env` (that uses the
 service key, so do it on your own PC only). Readings the Pico already uploaded are not duplicated.
 
 ## Adding sensors
@@ -166,26 +161,19 @@ tier holds 500 MB, so `schema.sql` includes a pruning example (pg_cron). Free pr
 paused after a week with no API activity. A monitor that uploads continuously counts as
 activity.
 
-## Optional: MQTT mode
+## Testing without hardware
 
-Build with `-DAQM_UPLINK=MQTT` and pick a broker profile in `secrets.h` (local Mosquitto,
-HiveMQ Cloud or AWS IoT). The Pico then publishes:
-
-| Topic | Direction | Payload |
-|---|---|---|
-| `aqm/<device>/telemetry` | device → | JSON reading, QoS 1 |
-| `aqm/<device>/status` | device → | `online` / `offline` (retained; `offline` is the last will) |
-| `aqm/<device>/cmd/interval` | → device | seconds between samples, e.g. `60` (5–3600) |
-
-Storing the data then needs `bridge/aqm_bridge.py` running on an always-on machine. It
-subscribes to the broker and writes to Supabase (service key in `bridge/.env`) or to a local
-SQLite file. It keeps a persistent session and acknowledges a message only after the row is
-stored. `simulate_device.py` fakes a device for testing.
+`tools/simulate_device.py` uploads fake readings the same way the Pico does: the publishable key
+plus a device token. It's a quick way to check the schema, the token and your dashboards. Register
+a token for e.g. `aqm-sim` as in step 1, then:
 
 ```bash
-cd bridge && pip install -r requirements.txt && cp .env.example .env
+cd tools && pip install -r requirements.txt && cp .env.example .env
 ```
 
+Fill in `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `AQM_DEVICE_ID` and `AQM_DEVICE_TOKEN` in
+`.env`, then:
+
 ```bash
-python aqm_bridge.py
+python simulate_device.py --interval 5 --count 10
 ```

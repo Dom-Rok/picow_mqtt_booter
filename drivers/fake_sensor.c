@@ -1,5 +1,5 @@
 // Fake air-quality sensor that produces plausible values.
-// Enabled with -DAQM_FAKE_SENSORS=1 so the whole MQTT -> database pipeline
+// Enabled with -DAQM_FAKE_SENSORS=1 so the whole Pico -> Supabase pipeline
 // can be tested before real hardware arrives.
 
 #include <math.h>

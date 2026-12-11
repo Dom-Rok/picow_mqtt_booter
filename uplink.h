@@ -5,11 +5,9 @@
 #include <stdint.h>
 
 // ---------------------------------------------------------------------------
-// An uplink drains the sample queue to some server. Exactly one is compiled
-// in, chosen with -DAQM_UPLINK=SUPABASE (default) or -DAQM_UPLINK=MQTT.
+// The uplink drains the sample queue to the server:
 //
 //   uplink_supabase.c  HTTPS POST straight into the Supabase `readings` table
-//   uplink_mqtt.c      MQTT QoS 1 to a broker (+ bridge/aqm_bridge.py)
 //
 // Contract: a sample may only be removed from the queue once the server has
 // confirmed it is stored. Everything runs from the main loop (lwIP poll mode).
@@ -30,8 +28,5 @@ bool uplink_healthy(void);
 
 uint32_t uplink_sent_count(void);
 const char *uplink_name(void);
-
-// Provided by main.c (used by the MQTT `cmd/interval` topic).
-void aqm_set_interval(uint32_t seconds);
 
 #endif

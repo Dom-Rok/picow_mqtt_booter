@@ -86,16 +86,6 @@ grant select (device_id, boot_id, seq) on public.readings to anon, authenticated
 --   on conflict (device_id) do update set token_hash = excluded.token_hash;
 
 -- ---------------------------------------------------------------------------
--- Optional: device status for the MQTT bridge (bridge/aqm_bridge.py)
--- ---------------------------------------------------------------------------
-create table if not exists public.devices (
-    device_id   text primary key,
-    status      text,
-    last_seen   timestamptz not null default now()
-);
-alter table public.devices enable row level security;
-
--- ---------------------------------------------------------------------------
 -- Convenience views. security_invoker = true makes them obey the RLS of
 -- `readings`. Without it, a view would expose every row through the public key.
 -- ---------------------------------------------------------------------------
@@ -112,8 +102,7 @@ select
     data
 from public.readings;
 
--- "Is my monitor alive?" - there is no MQTT last-will with direct upload,
--- so look at when each device last reported.
+-- "Is my monitor alive?" - look at when each device last reported.
 create or replace view public.device_last_seen with (security_invoker = true) as
 select device_id,
        max(measured_at)                         as last_measured_at,
